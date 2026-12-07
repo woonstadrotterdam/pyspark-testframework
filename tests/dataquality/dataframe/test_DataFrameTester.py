@@ -441,3 +441,100 @@ def test_return_failed_rows_custom_test(sample_df, spark):
     )
 
     assert updated_results.count() == 2
+
+
+def test_test_without_test_name_keeps_default_name(sample_df, spark):
+    tester = DataFrameTester(df=sample_df, primary_key="id", spark=spark)
+    result = tester.test(
+        col="value",
+        test=ValidNumericRange(min_value=0, max_value=25),
+        nullable=True,
+    )
+
+    assert {row.test_name for row in result.collect()} == {"value__ValidNumericRange"}
+    assert {row.test_name for row in tester.results.collect()} == {
+        "value__ValidNumericRange"
+    }
+
+
+def test_test_with_test_name(sample_df, spark):
+    tester = DataFrameTester(df=sample_df, primary_key="id", spark=spark)
+    result = tester.test(
+        col="value",
+        test=ValidNumericRange(min_value=0, max_value=25),
+        nullable=True,
+        test_name="ValueInRange",
+    )
+
+    assert {row.test_name for row in result.collect()} == {"ValueInRange"}
+    assert {row.test_name for row in tester.results.collect()} == {"ValueInRange"}
+    assert {row.test_name for row in tester.summary.collect()} == {"ValueInRange"}
+    assert {row.test_name for row in tester.passed_tests.collect()} == {"ValueInRange"}
+    assert {row.test_name for row in tester.failed_tests.collect()} == {"ValueInRange"}
+
+    # The test values and the test column do not change
+    values = {row.primary_key: row.test_value for row in result.collect()}
+    assert values == {1: "10", 2: "20", 3: "30", 4: "40", 5: None}
+    assert {row.test_col for row in result.collect()} == {"value"}
+
+
+def test_test_with_test_name_and_filter_rows(sample_df, spark):
+    tester = DataFrameTester(df=sample_df, primary_key="id", spark=spark)
+    result = tester.test(
+        col="value",
+        test=ValidNumericRange(min_value=0, max_value=25),
+        nullable=False,
+        filter_rows=col("value").isNotNull(),
+        test_name="ValueInRange",
+    )
+
+    assert result.count() == 4
+    assert {row.test_name for row in tester.results.collect()} == {"ValueInRange"}
+    summary = tester.summary.collect()
+    assert len(summary) == 1
+    assert summary[0].test_name == "ValueInRange"
+    assert summary[0].n_passed == 2
+    assert summary[0].n_failed == 2
+
+
+@pytest.mark.parametrize("test_name", ["value", "name", "id", "value.in.range"])
+def test_test_with_test_name_like_column_or_with_dots(sample_df, spark, test_name):
+    tester = DataFrameTester(
+        df=sample_df, primary_key="id", spark=spark, context_cols=["name"]
+    )
+    result = tester.test(
+        col="value",
+        test=ValidNumericRange(min_value=0, max_value=25),
+        nullable=True,
+        test_name=test_name,
+    )
+
+    rows = {row.primary_key: row for row in result.collect()}
+    assert {row.test_name for row in rows.values()} == {test_name}
+    assert rows[1].test_value == "10"
+    assert rows[1].test_result is True
+    assert rows[3].test_result is False
+    assert rows[1].name == "Alice"
+
+
+def test_test_with_test_name_not_a_string(sample_df, spark):
+    tester = DataFrameTester(df=sample_df, primary_key="id", spark=spark)
+    with pytest.raises(TypeError):
+        tester.test(
+            col="value",
+            test=ValidNumericRange(min_value=0, max_value=25),
+            nullable=True,
+            test_name=123,
+        )
+
+
+@pytest.mark.parametrize("test_name", ["", "   "])
+def test_test_with_empty_test_name(sample_df, spark, test_name):
+    tester = DataFrameTester(df=sample_df, primary_key="id", spark=spark)
+    with pytest.raises(ValueError, match="test_name must not be empty"):
+        tester.test(
+            col="value",
+            test=ValidNumericRange(min_value=0, max_value=25),
+            nullable=True,
+            test_name=test_name,
+        )

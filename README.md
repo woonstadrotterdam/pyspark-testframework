@@ -25,7 +25,7 @@ The framework uses a long-format structure for storing test results. Each test r
 
 - `primary_key`: Primary key value as string (e.g., "1", "2", "3")
 - `primary_key_col`: Name of the primary key column (e.g., "id")
-- `test_name`: Name of the test (e.g., "ValidStreetFormat")
+- `test_name`: Name of the test. Defaults to `{col}__{name}`, where `name` is the name of the test (e.g., `street__ValidStreetFormat`). Set your own name with the `test_name` parameter of `.test()`
 - `test_col`: Name of the column that was tested (e.g., "street")
 - `test_value`: The actual value that was tested (e.g., "Rochussenstraat")
 - `test_result`: Boolean result of the test (True/False)
@@ -328,3 +328,18 @@ df_tester.passed_tests.show(truncate=False)
     |5          |house_number__ValidNumericRange|true       |13                     |ValidNumericRange                     |house_number         |
     |1          |has_bathroom                   |true       |__custom__test__value__|House has a bathroom                  |__custom__test__col__|
     +-----------+-------------------------------+-----------+-----------------------+--------------------------------------+---------------------+
+
+### Test names
+
+By default, the test name is `{col}__{name}`, where `name` is the name of the test, for example `house_number__ValidNumericRange`. Use the `test_name` parameter to replace the full name. This is useful when reports use the test name as a fixed key.
+
+```python
+df_tester.test(
+    col="house_number",
+    test=ValidNumericRange(min_value=1),
+    nullable=False,
+    test_name="HouseNumberIsPositive",  # replaces "house_number__ValidNumericRange"
+)
+```
+
+The name appears in the returned DataFrame and in `.results`, `.summary`, `.passed_tests` and `.failed_tests`.
