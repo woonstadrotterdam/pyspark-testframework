@@ -236,6 +236,7 @@ class DataFrameTester:
         return_extra_cols: Optional[list[str]] = None,
         dummy_run: bool = False,
         return_failed_rows: bool = False,
+        test_name: Optional[str] = None,
     ) -> DataFrame:
         """
         Executes a specific test on a given column of the DataFrame.
@@ -249,6 +250,7 @@ class DataFrameTester:
             return_extra_cols (Optional[list[str]]): Return extra columns from the original dataframe (not saved to results). Defaults to None.
             dummy_run (bool): If True, perform a dummy run without saving results. Defaults to False.
             return_failed_rows (bool): If True, return only the rows where the test has failed. Defaults to False.
+            test_name (Optional[str]): The name of the test in the results. Replaces the full default name "{col}__{test.name}". Defaults to None, which keeps the default name.
 
         Returns:
             DataFrame: The test results as a DataFrame in long-format.
@@ -257,6 +259,7 @@ class DataFrameTester:
             TypeError: If the test is not an instance of Test or its subclass.
             TypeError: If filter_rows is not a pyspark Column or None.
             TypeError: If description is not of type string or None.
+            TypeError: If test_name is not of type string or None.
         """
         if not isinstance(test, Test):
             raise TypeError("test must be an instance of Test or its subclass")
@@ -271,13 +274,20 @@ class DataFrameTester:
                 f"description must be of type string or None but is {type(description)}"
             )
 
+        if not isinstance(test_name, (str, type(None))):
+            raise TypeError(
+                f"test_name must be of type string or None but is {type(test_name)}"
+            )
+
         # Apply the filter if provided
         filtered_df = (
             self.df.filter(filter_rows) if filter_rows is not None else self.df
         )
 
         # Tests now return long-format DataFrames directly
-        long_format_result = test.test(filtered_df, col, self.primary_key, nullable)
+        long_format_result = test.test(
+            filtered_df, col, self.primary_key, nullable, test_name=test_name
+        )
 
         # Add the timestamp and primary_key_col columns (and order them)
         long_format_result = long_format_result.select(
