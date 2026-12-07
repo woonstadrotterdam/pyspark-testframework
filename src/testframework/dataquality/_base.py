@@ -78,7 +78,7 @@ class Test(DataQualityTest):
             DataFrame: A DataFrame with the test results in long-format.
         """
         test_function = self._test_impl(df, col, nullable)
-        result_test_name = test_name if test_name else f"{col}__{self.name}"
+        result_test_name = test_name if test_name is not None else f"{col}__{self.name}"
 
         # Convert to long-format. The test result is selected directly, so the
         # test name can be any string, also a column name or a name with dots.

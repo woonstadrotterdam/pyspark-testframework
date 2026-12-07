@@ -260,6 +260,7 @@ class DataFrameTester:
             TypeError: If filter_rows is not a pyspark Column or None.
             TypeError: If description is not of type string or None.
             TypeError: If test_name is not of type string or None.
+            ValueError: If test_name is an empty string or contains only whitespace.
         """
         if not isinstance(test, Test):
             raise TypeError("test must be an instance of Test or its subclass")
@@ -278,6 +279,9 @@ class DataFrameTester:
             raise TypeError(
                 f"test_name must be of type string or None but is {type(test_name)}"
             )
+
+        if test_name is not None and not test_name.strip():
+            raise ValueError("test_name must not be empty")
 
         # Apply the filter if provided
         filtered_df = (

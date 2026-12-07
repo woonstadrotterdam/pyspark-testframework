@@ -526,3 +526,15 @@ def test_test_with_test_name_not_a_string(sample_df, spark):
             nullable=True,
             test_name=123,
         )
+
+
+@pytest.mark.parametrize("test_name", ["", "   "])
+def test_test_with_empty_test_name(sample_df, spark, test_name):
+    tester = DataFrameTester(df=sample_df, primary_key="id", spark=spark)
+    with pytest.raises(ValueError, match="test_name must not be empty"):
+        tester.test(
+            col="value",
+            test=ValidNumericRange(min_value=0, max_value=25),
+            nullable=True,
+            test_name=test_name,
+        )
