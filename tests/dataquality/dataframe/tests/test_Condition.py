@@ -124,3 +124,24 @@ def test_condition_str():
     test = Condition(condition=F.col("living_area") > 0, name="PositiveArea")
     assert str(test).startswith("PositiveArea(condition=")
     assert repr(test) == str(test)
+
+
+@pytest.mark.parametrize(
+    "make_condition",
+    [
+        lambda: F.col("total_area") - F.col("living_area"),
+        lambda: F.lit("yes"),
+        lambda: F.lit(None),
+    ],
+    ids=["numeric", "string", "null"],
+)
+def test_condition_not_boolean(area_df, make_condition):
+    test = Condition(condition=make_condition())
+    with pytest.raises(TypeError, match="must give a boolean"):
+        test.test(area_df, col="living_area", primary_key="id", nullable=True)
+
+
+def test_condition_spark_connect_column():
+    connect_functions = pytest.importorskip("pyspark.sql.connect.functions")
+    test = Condition(condition=connect_functions.col("living_area") > 0)
+    assert test.condition is not None
