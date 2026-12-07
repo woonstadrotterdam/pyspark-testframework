@@ -142,6 +142,10 @@ def test_condition_not_boolean(area_df, make_condition):
 
 
 def test_condition_spark_connect_column():
-    connect_functions = pytest.importorskip("pyspark.sql.connect.functions")
+    # pyspark.sql.connect.column raises ImportError without the Spark Connect packages,
+    # in PySpark 3.5 and 4. pyspark.sql.connect.functions does not in PySpark 4.
+    pytest.importorskip("pyspark.sql.connect.column")
+    from pyspark.sql.connect import functions as connect_functions
+
     test = Condition(condition=connect_functions.col("living_area") > 0)
     assert test.condition is not None
