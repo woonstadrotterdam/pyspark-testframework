@@ -198,3 +198,32 @@ def test_regex_test_explicit_name_unchanged(spark):
 
     result_df = regex_test.test(df, col="value", primary_key="id", nullable=False)
     assert result_df.select("test_name").collect()[0][0] == "value__OnlyCapitals"
+
+
+def test_regex_test_empty_match_passes(spark):
+    schema = StructType(
+        [
+            StructField("id", StringType(), True),
+            StructField("value", StringType(), True),
+        ]
+    )
+    data = [
+        ("1", ""),
+        ("2", "ABC"),
+        ("3", "abc"),
+    ]
+    df = spark.createDataFrame(data, schema)
+
+    regex_test = RegexTst(name="OnlyCapitalsOrEmpty", pattern=r"^[A-Z]*$")
+
+    result_df = regex_test.test(df, col="value", primary_key="id", nullable=False)
+
+    results = result_df.select("primary_key", "test_value", "test_result").collect()
+
+    expected_results = [
+        ("1", "", True),  # Empty string matches with an empty match
+        ("2", "ABC", True),
+        ("3", "abc", False),
+    ]
+
+    assert results == expected_results

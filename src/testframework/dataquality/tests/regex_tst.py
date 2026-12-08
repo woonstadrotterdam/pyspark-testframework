@@ -20,7 +20,7 @@ class RegexTest(Test):
     @account_for_nullable
     @allowed_col_types([StringType])
     def _test_impl(self, df: DataFrame, col: str, nullable: bool) -> Column:
-        return F.regexp_extract(F.col(col), self.pattern, 0) != ""
+        return F.col(col).rlike(self.pattern)
 
     def __str__(self) -> str:
         return f"{self.name}(pattern={self.pattern})"
