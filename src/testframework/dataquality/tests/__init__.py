@@ -1,3 +1,4 @@
+from .condition import Condition
 from .correct_value import CorrectValue
 from .integer_string import IntegerString
 from .not_null import NotNull
@@ -10,6 +11,7 @@ from .valid_string_length import ValidStringLength
 from .valid_email_address import ValidEmailAddress
 
 __all__ = [
+    "Condition",
     "CorrectValue",
     "IntegerString",
     "NotNull",
