@@ -22,6 +22,3 @@ class NotNull(Test):
 
     def __str__(self) -> str:
         return f"{self.name}"
-
-    def __repr__(self) -> str:
-        return f"{self.name}"

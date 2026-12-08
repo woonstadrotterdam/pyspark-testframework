@@ -54,6 +54,3 @@ class ValidCategory(Test):
 
     def __str__(self) -> str:
         return f"{self.name}(categories={self.categories}, case_sensitive={self.case_sensitive})"
-
-    def __repr__(self) -> str:
-        return f"{self.name}(categories={self.categories}, case_sensitive={self.case_sensitive})"

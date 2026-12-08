@@ -50,6 +50,3 @@ class ValidNumericStringRange(Test):
 
     def __str__(self) -> str:
         return f"{self.name}(min_value={self.min_value}, max_value={self.max_value})"
-
-    def __repr__(self) -> str:
-        return f"{self.name}(min_value={self.min_value}, max_value={self.max_value})"
