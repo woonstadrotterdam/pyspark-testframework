@@ -175,6 +175,47 @@ df_tester.results.show(truncate=False)
     |5          |house_number__ValidNumericRange|true       |13                  |ValidNumericRange                     |house_number|id             |2025-10-13 15:30:53.094|
     +-----------+-------------------------------+-----------+--------------------+--------------------------------------+------------+---------------+-----------------------+
 
+### Conditions
+
+Use the `Condition` test for a rule on one or more columns of the same row, for example a comparison of two columns.
+
+The column in `col` is the main column of the test: its name goes to `test_col` and to the test name `{col}__{name}`, its value goes to `test_value`, and `nullable` applies to it. If the condition gives null for a row where `col` is not null, the test fails for that row. Use `filter_rows` to leave such rows out.
+
+```python
+from testframework.dataquality.tests import Condition
+
+areas = [
+    (1, 85, 90),
+    (2, 120, 100),
+    (3, None, 75),
+    (4, 60, None),
+]
+area_df = spark.createDataFrame(areas, ["id", "living_area", "total_area"])
+
+area_tester = DataFrameTester(df=area_df, primary_key="id", spark=spark)
+
+area_tester.test(
+    col="living_area",
+    test=Condition(
+        condition=F.col("living_area") <= F.col("total_area"),
+        name="NotLargerThanTotalArea",
+    ),
+    nullable=False,
+    filter_rows=F.col("total_area").isNotNull(),  # leave out rows without a total area
+).show(truncate=False)
+```
+
+    +-----------+-----------------------------------+-----------+----------+----------------------+-----------+
+    |primary_key|test_name                          |test_result|test_value|test_description      |test_col   |
+    +-----------+-----------------------------------+-----------+----------+----------------------+-----------+
+    |1          |living_area__NotLargerThanTotalArea|true       |85        |NotLargerThanTotalArea|living_area|
+    |2          |living_area__NotLargerThanTotalArea|false      |120       |NotLargerThanTotalArea|living_area|
+    |3          |living_area__NotLargerThanTotalArea|false      |null      |NotLargerThanTotalArea|living_area|
+    +-----------+-----------------------------------+-----------+----------+----------------------+-----------+
+
+> [!TIP]
+> Without a `name`, two `Condition` tests on the same column both get the test name `{col}__Condition`. Give each `Condition` its own `name` to keep the results apart.
+
 ### Custom tests
 
 Sometimes tests are too specific or complex to be covered by the configurable tests. That's why we can create custom tests and add them to the `DataFrameTester` object.
