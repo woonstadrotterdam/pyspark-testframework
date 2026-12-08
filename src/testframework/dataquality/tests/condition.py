@@ -68,6 +68,3 @@ class Condition(Test):
 
     def __str__(self) -> str:
         return f"{self.name}(condition={self.condition})"
-
-    def __repr__(self) -> str:
-        return f"{self.name}(condition={self.condition})"
