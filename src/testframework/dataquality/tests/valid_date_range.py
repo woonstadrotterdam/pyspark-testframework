@@ -74,6 +74,3 @@ class ValidDateRange(Test):
 
     def __str__(self) -> str:
         return f"{self.name}(min_date={self.min_date}, max_date={self.max_date})"
-
-    def __repr__(self) -> str:
-        return f"{self.name}(min_date={self.min_date}, max_date={self.max_date})"

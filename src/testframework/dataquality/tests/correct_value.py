@@ -30,6 +30,3 @@ class CorrectValue(Test):
 
     def __str__(self) -> str:
         return f"{self.name}(correct_value={self.correct_value})"
-
-    def __repr__(self) -> str:
-        return f"{self.name}(correct_value={self.correct_value})"

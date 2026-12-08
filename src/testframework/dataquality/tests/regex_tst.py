@@ -24,6 +24,3 @@ class RegexTest(Test):
 
     def __str__(self) -> str:
         return f"{self.name}(pattern={self.pattern})"
-
-    def __repr__(self) -> str:
-        return f"{self.name}(pattern={self.pattern})"
