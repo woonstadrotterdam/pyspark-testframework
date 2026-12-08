@@ -13,7 +13,7 @@ class RegexTest(Test):
     Test to check if a column's values matches a regular expression pattern.
     """
 
-    def __init__(self, *, name: str, pattern: str) -> None:
+    def __init__(self, *, name: str = "RegexTest", pattern: str) -> None:
         super().__init__(name=name)
         self.pattern = pattern
 

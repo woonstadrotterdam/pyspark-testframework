@@ -167,3 +167,34 @@ def test_regex_test_special_characters(spark):
     ]
 
     assert results == expected_results
+
+
+def test_regex_test_default_name(spark):
+    schema = StructType(
+        [
+            StructField("id", StringType(), True),
+            StructField("value", StringType(), True),
+        ]
+    )
+    df = spark.createDataFrame([("1", "ABC")], schema)
+
+    regex_test = RegexTst(pattern=r"^[A-Z]+$")
+
+    assert regex_test.name == "RegexTest"
+    result_df = regex_test.test(df, col="value", primary_key="id", nullable=False)
+    assert result_df.select("test_name").collect()[0][0] == "value__RegexTest"
+
+
+def test_regex_test_explicit_name_unchanged(spark):
+    schema = StructType(
+        [
+            StructField("id", StringType(), True),
+            StructField("value", StringType(), True),
+        ]
+    )
+    df = spark.createDataFrame([("1", "ABC")], schema)
+
+    regex_test = RegexTst(name="OnlyCapitals", pattern=r"^[A-Z]+$")
+
+    result_df = regex_test.test(df, col="value", primary_key="id", nullable=False)
+    assert result_df.select("test_name").collect()[0][0] == "value__OnlyCapitals"

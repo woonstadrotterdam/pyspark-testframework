@@ -111,6 +111,8 @@ valid_street_format = RegexTest(
 )
 ```
 
+`name` is optional. If you do not give a name, the name is `"RegexTest"`.
+
 **Run `valid_street_format` on the _street_ column using the `.test()` method of `DataFrameTester`.**
 
 ```python
