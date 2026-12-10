@@ -216,6 +216,54 @@ area_tester.test(
 > [!TIP]
 > Without a `name`, two `Condition` tests on the same column both get the test name `{col}__Condition`. Give each `Condition` its own `name` to keep the results apart.
 
+### Related rows
+
+Use the `HasRelatedRows` test to check that a row has related rows in another DataFrame, for example that each dwelling has a bathroom.
+
+The test passes for a row if `related_df` has at least `min_count` rows (default: 1) where `related_col` is equal to the value in `col`. `test_value` is the number of related rows. Rows of `related_df` with a null in `related_col` are not counted. If `col` is null, `test_value` is null and `nullable` gives the result. To count only some related rows, use `.filter()` on `related_df`. `col` and `related_col` must have the same data type.
+
+```python
+from testframework.dataquality.tests import HasRelatedRows
+
+dwellings = [
+    (1, "house"),
+    (2, "house"),
+    (3, "apartment"),
+    (4, "garage"),
+]
+dwelling_df = spark.createDataFrame(dwellings, ["id", "dwelling_type"])
+
+rooms = [
+    (11, 1, "bathroom"),
+    (12, 1, "bathroom"),
+    (13, 1, "kitchen"),
+    (21, 2, "kitchen"),
+    (31, 3, "bathroom"),
+]
+room_df = spark.createDataFrame(rooms, ["room_id", "dwelling_id", "room_type"])
+
+dwelling_tester = DataFrameTester(df=dwelling_df, primary_key="id", spark=spark)
+
+dwelling_tester.test(
+    col="id",
+    test=HasRelatedRows(
+        related_df=room_df.filter(F.col("room_type") == "bathroom"),
+        related_col="dwelling_id",
+    ),
+    test_name="HasBathroom",
+    nullable=False,
+    filter_rows=F.col("dwelling_type") != "garage",  # a garage needs no bathroom
+).sort("primary_key").show(truncate=False)
+```
+
+    +-----------+-----------+-----------+----------+----------------+--------+
+    |primary_key|test_name  |test_result|test_value|test_description|test_col|
+    +-----------+-----------+-----------+----------+----------------+--------+
+    |1          |HasBathroom|true       |2         |HasRelatedRows  |id      |
+    |2          |HasBathroom|false      |0         |HasRelatedRows  |id      |
+    |3          |HasBathroom|true       |1         |HasRelatedRows  |id      |
+    +-----------+-----------+-----------+----------+----------------+--------+
+
 ### Custom tests
 
 Sometimes tests are too specific or complex to be covered by the configurable tests. That's why we can create custom tests and add them to the `DataFrameTester` object.

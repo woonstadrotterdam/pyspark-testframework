@@ -1,5 +1,6 @@
 from .condition import Condition
 from .correct_value import CorrectValue
+from .has_related_rows import HasRelatedRows
 from .integer_string import IntegerString
 from .not_null import NotNull
 from .regex_tst import RegexTest
@@ -13,6 +14,7 @@ from .valid_email_address import ValidEmailAddress
 __all__ = [
     "Condition",
     "CorrectValue",
+    "HasRelatedRows",
     "IntegerString",
     "NotNull",
     "RegexTest",
