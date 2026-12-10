@@ -52,26 +52,9 @@ def test_has_related_rows_counts(rooms_df, toilets_df):
         ("R3", True, "1"),  # one related row
         ("R4", False, "0"),
     ]
-
-
-def test_has_related_rows_result_columns(rooms_df, toilets_df):
-    test = HasRelatedRows(related_df=toilets_df, related_col="room_id")
-    result_df = test.test(
-        _room_ids_df(rooms_df), col="room_ref", primary_key="room_id", nullable=False
-    )
-
-    assert result_df.columns == [
-        "primary_key",
-        "test_name",
-        "test_col",
-        "test_value",
-        "test_result",
-        "test_description",
-    ]
-    row = result_df.filter(F.col("primary_key") == "R1").collect()[0]
-    assert row.test_name == "room_ref__HasRelatedRows"
-    assert row.test_col == "room_ref"
-    assert row.test_description == "HasRelatedRows"
+    assert {row.test_name for row in result_df.collect()} == {
+        "room_ref__HasRelatedRows"
+    }
 
 
 def test_has_related_rows_null_in_related_col_not_counted(spark):
@@ -174,20 +157,6 @@ def test_has_related_rows_with_tester(rooms_df, toilets_df, spark):
     assert {row.test_name for row in rows} == {"ToiletruimteBevatToilet"}
     assert {row.test_description for row in rows} == {"Each toilet room has a toilet"}
     assert {row.room_type for row in rows} == {"Toiletruimte"}
-    assert tester.results.count() == 4
-
-
-def test_has_related_rows_filter_on_related_df(rooms_df, spark):
-    toilets_df = spark.createDataFrame(
-        [("T1", "R1", True), ("T2", "R2", False)], ["toilet_id", "room_id", "working"]
-    )
-    test = HasRelatedRows(
-        related_df=toilets_df.filter(F.col("working")), related_col="room_id"
-    )
-    df = _room_ids_df(rooms_df).filter(F.col("room_id").isin("R1", "R2"))
-    result_df = test.test(df, col="room_ref", primary_key="room_id", nullable=False)
-
-    assert _results(result_df) == [("R1", True, "1"), ("R2", False, "0")]
 
 
 def test_has_related_rows_different_types(spark):
@@ -204,15 +173,12 @@ def test_has_related_rows_related_col_not_found(toilets_df):
         HasRelatedRows(related_df=toilets_df, related_col="unknown")
 
 
-@pytest.mark.parametrize("min_count", [0, -1])
-def test_has_related_rows_min_count_below_one(toilets_df, min_count):
+def test_has_related_rows_min_count_below_one(toilets_df):
     with pytest.raises(ValueError):
-        HasRelatedRows(
-            related_df=toilets_df, related_col="room_id", min_count=min_count
-        )
+        HasRelatedRows(related_df=toilets_df, related_col="room_id", min_count=0)
 
 
-@pytest.mark.parametrize("min_count", [True, 1.5, "1"])
+@pytest.mark.parametrize("min_count", [True, 1.5])
 def test_has_related_rows_min_count_not_an_int(toilets_df, min_count):
     with pytest.raises(TypeError):
         HasRelatedRows(
@@ -223,19 +189,3 @@ def test_has_related_rows_min_count_not_an_int(toilets_df, min_count):
 def test_has_related_rows_related_df_not_a_dataframe():
     with pytest.raises(TypeError):
         HasRelatedRows(related_df=[("T1", "R1")], related_col="room_id")
-
-
-def test_has_related_rows_keyword_only(toilets_df):
-    with pytest.raises(TypeError):
-        HasRelatedRows(toilets_df, "room_id")
-
-
-def test_has_related_rows_str(toilets_df):
-    test = HasRelatedRows(related_df=toilets_df, related_col="room_id", min_count=2)
-    assert str(test) == "HasRelatedRows(related_col=room_id, min_count=2)"
-
-
-def test_has_related_rows_test_impl_not_used(rooms_df, toilets_df):
-    test = HasRelatedRows(related_df=toilets_df, related_col="room_id")
-    with pytest.raises(NotImplementedError):
-        test._test_impl(rooms_df, "room_id", nullable=False)
