@@ -538,3 +538,58 @@ def test_test_with_empty_test_name(sample_df, spark, test_name):
             nullable=True,
             test_name=test_name,
         )
+
+
+def _store_with_test(tester, name=None):
+    tester.test(
+        col="value",
+        test=ValidNumericRange(min_value=0, max_value=25),
+        nullable=True,
+        test_name=name,
+    )
+
+
+def _store_with_custom(tester, name):
+    result = tester.df.select("id", (col("value") > 0).alias(name))
+    tester.add_custom_test_result(result=result, name=name)
+
+
+@pytest.mark.parametrize(
+    "first, second, name, parameter",
+    [
+        # the same test twice, with the default name
+        (_store_with_test, _store_with_test, None, "test_name"),
+        (_store_with_test, _store_with_custom, "ValueCheck", "name"),
+        (_store_with_custom, _store_with_test, "ValueCheck", "test_name"),
+    ],
+)
+def test_test_name_used_twice_raises(sample_df, spark, first, second, name, parameter):
+    tester = DataFrameTester(df=sample_df, primary_key="id", spark=spark)
+    first(tester, name)
+
+    with pytest.raises(ValueError, match=rf"'\w+'.*\b{parameter} parameter"):
+        second(tester, name)
+
+
+def test_dummy_run_does_not_check_or_store_test_name(sample_df, spark):
+    tester = DataFrameTester(df=sample_df, primary_key="id", spark=spark)
+    test = ValidNumericRange(min_value=0, max_value=25)
+
+    tester.test(col="value", test=test, nullable=True, dummy_run=True)
+    tester.test(col="value", test=test, nullable=True)
+    tester.test(col="value", test=test, nullable=True, dummy_run=True)
+
+    assert tester.results.count() == sample_df.count()
+
+
+def test_failed_custom_test_does_not_store_test_name(
+    sample_df, duplicate_key_df, spark
+):
+    tester = DataFrameTester(df=sample_df, primary_key="id", spark=spark)
+    duplicate_result = duplicate_key_df.select(
+        "id", (col("value") > 0).alias("ValueCheck")
+    )
+    with pytest.raises(ValueError, match="not unique"):
+        tester.add_custom_test_result(result=duplicate_result, name="ValueCheck")
+
+    _store_with_custom(tester, "ValueCheck")

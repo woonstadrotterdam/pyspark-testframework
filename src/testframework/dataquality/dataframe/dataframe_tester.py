@@ -1,5 +1,5 @@
 import logging
-from typing import Any, List, Optional
+from typing import Any, List, Optional, Set
 
 from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as F
@@ -43,6 +43,7 @@ class DataFrameTester:
         self.df = self._check_primary_key(df)
         self._results: DataFrame = self._initialize_results_dataframe(context_cols)
         self._pending_results: List[DataFrame] = []
+        self._test_names: Set[str] = set()
         self.datetime = F.current_timestamp()
 
     @property
@@ -261,6 +262,7 @@ class DataFrameTester:
             TypeError: If description is not of type string or None.
             TypeError: If test_name is not of type string or None.
             ValueError: If test_name is an empty string or contains only whitespace.
+            ValueError: If the test name is already used in this DataFrameTester (not checked with dummy_run).
         """
         if not isinstance(test, Test):
             raise TypeError("test must be an instance of Test or its subclass")
@@ -282,6 +284,10 @@ class DataFrameTester:
 
         if test_name is not None and not test_name.strip():
             raise ValueError("test_name must not be empty")
+
+        result_test_name = test.result_test_name(col, test_name)
+        if not dummy_run:
+            self._check_test_name_unused(result_test_name, parameter="test_name")
 
         # Apply the filter if provided
         filtered_df = (
@@ -341,6 +347,7 @@ class DataFrameTester:
 
         if not dummy_run:
             self._pending_results.append(long_format_result)
+            self._test_names.add(result_test_name)
 
         if return_failed_rows:
             long_format_result = long_format_result.filter(
@@ -369,6 +376,23 @@ class DataFrameTester:
         return self._standardize_return_order(
             long_format_result.drop("primary_key_col", "timestamp")
         )
+
+    def _check_test_name_unused(self, test_name: str, parameter: str) -> None:
+        """
+        Raises a ValueError if a stored test already has this test name.
+
+        Args:
+            test_name (str): The test name to check.
+            parameter (str): The parameter that sets the test name, named in the error message.
+
+        Raises:
+            ValueError: If a stored test already has this test name.
+        """
+        if test_name in self._test_names:
+            raise ValueError(
+                f"Test name '{test_name}' is already used in this DataFrameTester. "
+                f"Give a unique name with the {parameter} parameter."
+            )
 
     def _union_with_schema_alignment(self, df1: DataFrame, df2: DataFrame) -> DataFrame:
         """
@@ -457,6 +481,7 @@ class DataFrameTester:
             ValueError: If the primary key is not found in the result DataFrame or is not unique.
             TypeError: If description is not of type string or None.
             ValueError: If value_column is specified but not found in the result DataFrame.
+            ValueError: If the test name is already used in this DataFrameTester.
         """
 
         if not isinstance(result, DataFrame):
@@ -471,6 +496,8 @@ class DataFrameTester:
             raise ValueError(
                 f"A column with test_name '{name}' not found in test_result DataFrame"
             )
+
+        self._check_test_name_unused(name, parameter="name")
 
         counts = result.agg(
             F.count("*").alias("total"),
@@ -528,6 +555,7 @@ class DataFrameTester:
             )
 
         self._pending_results.append(long_format_result)
+        self._test_names.add(name)
 
         if return_failed_rows:
             long_format_result = long_format_result.filter(

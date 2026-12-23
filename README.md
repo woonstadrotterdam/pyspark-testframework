@@ -434,3 +434,5 @@ df_tester.test(
 ```
 
 The name appears in the returned DataFrame and in `.results`, `.summary`, `.passed_tests` and `.failed_tests`.
+
+A test name must be unique in a `DataFrameTester`. If a second test gets a name that is already used, `.test()` and `.add_custom_test_result()` raise a `ValueError`. This also applies if you run the same notebook cell twice: create a new `DataFrameTester` first. A test with `dummy_run=True` stores no result, so its name is not checked.
