@@ -1,4 +1,5 @@
 import pytest
+from pyspark.errors import AnalysisException
 from pyspark.sql.functions import col
 from pyspark.sql.types import BooleanType, IntegerType, StructField, StructType
 
@@ -582,14 +583,42 @@ def test_dummy_run_does_not_check_or_store_test_name(sample_df, spark):
     assert tester.results.count() == sample_df.count()
 
 
-def test_failed_custom_test_does_not_store_test_name(
-    sample_df, duplicate_key_df, spark
+def _fail_custom_duplicate_key(tester, duplicate_key_df):
+    result = duplicate_key_df.select("id", (col("value") > 0).alias("ValueCheck"))
+    tester.add_custom_test_result(result=result, name="ValueCheck")
+
+
+def _fail_custom_extra_col(tester, duplicate_key_df):
+    result = tester.df.select("id", (col("value") > 0).alias("ValueCheck"))
+    tester.add_custom_test_result(
+        result=result, name="ValueCheck", return_extra_cols=["missing"]
+    )
+
+
+def _fail_test_extra_col(tester, duplicate_key_df):
+    tester.test(
+        col="value",
+        test=ValidNumericRange(min_value=0, max_value=25),
+        nullable=True,
+        test_name="ValueCheck",
+        return_extra_cols=["missing"],
+    )
+
+
+@pytest.mark.parametrize(
+    "fail, retry, error",
+    [
+        (_fail_custom_duplicate_key, _store_with_custom, ValueError),
+        (_fail_custom_extra_col, _store_with_custom, AnalysisException),
+        (_fail_test_extra_col, _store_with_test, AnalysisException),
+    ],
+)
+def test_failed_call_does_not_store_test_name(
+    sample_df, duplicate_key_df, spark, fail, retry, error
 ):
     tester = DataFrameTester(df=sample_df, primary_key="id", spark=spark)
-    duplicate_result = duplicate_key_df.select(
-        "id", (col("value") > 0).alias("ValueCheck")
-    )
-    with pytest.raises(ValueError, match="not unique"):
-        tester.add_custom_test_result(result=duplicate_result, name="ValueCheck")
+    with pytest.raises(error):
+        fail(tester, duplicate_key_df)
 
-    _store_with_custom(tester, "ValueCheck")
+    retry(tester, "ValueCheck")
+    assert tester.results.count() == sample_df.count()

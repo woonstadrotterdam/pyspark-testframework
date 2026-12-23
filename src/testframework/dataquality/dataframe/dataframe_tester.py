@@ -345,9 +345,7 @@ class DataFrameTester:
                     *[F.col(col).alias(col) for col in context_cols_to_include],
                 )
 
-        if not dummy_run:
-            self._pending_results.append(long_format_result)
-            self._test_names.add(result_test_name)
+        stored_result = long_format_result
 
         if return_failed_rows:
             long_format_result = long_format_result.filter(
@@ -372,6 +370,12 @@ class DataFrameTester:
                     long_format_result["*"],
                     *[F.col(col) for col in extra_cols_filtered],
                 )
+
+        # Store the result only when every step above succeeded, so a failed
+        # call does not use the test name.
+        if not dummy_run:
+            self._pending_results.append(stored_result)
+            self._test_names.add(result_test_name)
 
         return self._standardize_return_order(
             long_format_result.drop("primary_key_col", "timestamp")
@@ -554,8 +558,7 @@ class DataFrameTester:
                 {"test_result": fillna_value}
             )
 
-        self._pending_results.append(long_format_result)
-        self._test_names.add(name)
+        stored_result = long_format_result
 
         if return_failed_rows:
             long_format_result = long_format_result.filter(
@@ -580,6 +583,11 @@ class DataFrameTester:
                     long_format_result["*"],
                     *[F.col(col) for col in extra_cols_filtered],
                 )
+
+        # Store the result only when every step above succeeded, so a failed
+        # call does not use the test name.
+        self._pending_results.append(stored_result)
+        self._test_names.add(name)
 
         return self._standardize_return_order(long_format_result)
 
