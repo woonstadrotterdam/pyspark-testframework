@@ -1,4 +1,5 @@
 import pytest
+from pyspark.errors import AnalysisException
 from pyspark.sql.functions import col
 from pyspark.sql.types import BooleanType, IntegerType, StructField, StructType
 
@@ -538,3 +539,100 @@ def test_test_with_empty_test_name(sample_df, spark, test_name):
             nullable=True,
             test_name=test_name,
         )
+
+
+def _store_with_test(tester, name=None, rows=None, overwrite=False):
+    tester.test(
+        col="value",
+        test=ValidNumericRange(min_value=0, max_value=25),
+        nullable=True,
+        filter_rows=rows,
+        test_name=name,
+        overwrite=overwrite,
+    )
+
+
+def _store_with_custom(tester, name, rows=None, overwrite=False):
+    df = tester.df if rows is None else tester.df.filter(rows)
+    result = df.select("id", (col("value") > 0).alias(name))
+    tester.add_custom_test_result(result=result, name=name, overwrite=overwrite)
+
+
+@pytest.mark.parametrize(
+    "first, second, name, parameter",
+    [
+        # the same test twice, with the default name
+        (_store_with_test, _store_with_test, None, "test_name"),
+        (_store_with_test, _store_with_custom, "ValueCheck", "name"),
+        (_store_with_custom, _store_with_test, "ValueCheck", "test_name"),
+    ],
+)
+def test_test_name_used_twice_raises(sample_df, spark, first, second, name, parameter):
+    tester = DataFrameTester(df=sample_df, primary_key="id", spark=spark)
+    first(tester, name)
+
+    with pytest.raises(ValueError, match=rf"'\w+'.*\b{parameter} parameter"):
+        second(tester, name)
+
+
+def test_dummy_run_does_not_check_or_store_test_name(sample_df, spark):
+    tester = DataFrameTester(df=sample_df, primary_key="id", spark=spark)
+    test = ValidNumericRange(min_value=0, max_value=25)
+
+    tester.test(col="value", test=test, nullable=True, dummy_run=True)
+    tester.test(col="value", test=test, nullable=True)
+    tester.test(col="value", test=test, nullable=True, dummy_run=True)
+
+    assert tester.results.count() == sample_df.count()
+
+
+def _fail_custom_duplicate_key(tester, duplicate_key_df):
+    result = duplicate_key_df.select("id", (col("value") > 0).alias("ValueCheck"))
+    tester.add_custom_test_result(result=result, name="ValueCheck")
+
+
+def _fail_custom_extra_col(tester, duplicate_key_df):
+    result = tester.df.select("id", (col("value") > 0).alias("ValueCheck"))
+    tester.add_custom_test_result(
+        result=result, name="ValueCheck", return_extra_cols=["missing"]
+    )
+
+
+def _fail_test_extra_col(tester, duplicate_key_df):
+    tester.test(
+        col="value",
+        test=ValidNumericRange(min_value=0, max_value=25),
+        nullable=True,
+        test_name="ValueCheck",
+        return_extra_cols=["missing"],
+    )
+
+
+@pytest.mark.parametrize(
+    "fail, retry, error",
+    [
+        (_fail_custom_duplicate_key, _store_with_custom, ValueError),
+        (_fail_custom_extra_col, _store_with_custom, AnalysisException),
+        (_fail_test_extra_col, _store_with_test, AnalysisException),
+    ],
+)
+def test_failed_call_does_not_store_test_name(
+    sample_df, duplicate_key_df, spark, fail, retry, error
+):
+    tester = DataFrameTester(df=sample_df, primary_key="id", spark=spark)
+    with pytest.raises(error):
+        fail(tester, duplicate_key_df)
+
+    retry(tester, "ValueCheck")
+    assert tester.results.count() == sample_df.count()
+
+
+@pytest.mark.parametrize("store", [_store_with_test, _store_with_custom])
+def test_overwrite_replaces_stored_test(sample_df, spark, store):
+    tester = DataFrameTester(df=sample_df, primary_key="id", spark=spark)
+    store(tester, "ValueCheck")
+    tester.results  # merges the first result into the stored results
+
+    store(tester, "ValueCheck", rows=col("id") <= 2, overwrite=True)
+
+    assert {str(row.primary_key) for row in tester.results.collect()} == {"1", "2"}
