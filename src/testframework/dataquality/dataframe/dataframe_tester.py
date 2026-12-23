@@ -238,6 +238,7 @@ class DataFrameTester:
         dummy_run: bool = False,
         return_failed_rows: bool = False,
         test_name: Optional[str] = None,
+        overwrite: bool = False,
     ) -> DataFrame:
         """
         Executes a specific test on a given column of the DataFrame.
@@ -252,6 +253,7 @@ class DataFrameTester:
             dummy_run (bool): If True, perform a dummy run without saving results. Defaults to False.
             return_failed_rows (bool): If True, return only the rows where the test has failed. Defaults to False.
             test_name (Optional[str]): The name of the test in the results. Replaces the full default name "{col}__{test.name}". Defaults to None, which keeps the default name.
+            overwrite (bool): If True, replace a stored test with the same test name instead of raising an error. Defaults to False.
 
         Returns:
             DataFrame: The test results as a DataFrame in long-format.
@@ -262,7 +264,7 @@ class DataFrameTester:
             TypeError: If description is not of type string or None.
             TypeError: If test_name is not of type string or None.
             ValueError: If test_name is an empty string or contains only whitespace.
-            ValueError: If the test name is already used in this DataFrameTester (not checked with dummy_run).
+            ValueError: If the test name is already used in this DataFrameTester and overwrite is False (not checked with dummy_run).
         """
         if not isinstance(test, Test):
             raise TypeError("test must be an instance of Test or its subclass")
@@ -286,7 +288,7 @@ class DataFrameTester:
             raise ValueError("test_name must not be empty")
 
         result_test_name = test.result_test_name(col, test_name)
-        if not dummy_run:
+        if not dummy_run and not overwrite:
             self._check_test_name_unused(result_test_name, parameter="test_name")
 
         # Apply the filter if provided
@@ -374,8 +376,7 @@ class DataFrameTester:
         # Store the result only when every step above succeeded, so a failed
         # call does not use the test name.
         if not dummy_run:
-            self._pending_results.append(stored_result)
-            self._test_names.add(result_test_name)
+            self._store_result(stored_result, result_test_name, overwrite)
 
         return self._standardize_return_order(
             long_format_result.drop("primary_key_col", "timestamp")
@@ -395,8 +396,24 @@ class DataFrameTester:
         if test_name in self._test_names:
             raise ValueError(
                 f"Test name '{test_name}' is already used in this DataFrameTester. "
-                f"Give a unique name with the {parameter} parameter."
+                f"Give a unique name with the {parameter} parameter, "
+                "or replace the stored test with overwrite=True."
             )
+
+    def _store_result(self, result: DataFrame, test_name: str, overwrite: bool) -> None:
+        """
+        Stores a test result under its test name.
+
+        Args:
+            result (DataFrame): The test result in long-format.
+            test_name (str): The test name of the result.
+            overwrite (bool): If True, first remove a stored test with the same test name.
+        """
+        if overwrite and test_name in self._test_names:
+            # results merges the pending results, so one filter removes the old test.
+            self._results = self.results.filter(F.col("test_name") != F.lit(test_name))
+        self._pending_results.append(result)
+        self._test_names.add(test_name)
 
     def _union_with_schema_alignment(self, df1: DataFrame, df2: DataFrame) -> DataFrame:
         """
@@ -464,6 +481,7 @@ class DataFrameTester:
         return_extra_cols: Optional[list[str]] = None,
         return_failed_rows: bool = False,
         value_column: Optional[str] = None,
+        overwrite: bool = False,
     ) -> DataFrame:
         """
         Adds custom test results to the test DataFrame.
@@ -476,6 +494,7 @@ class DataFrameTester:
             return_extra_cols (Optional[list[str]]): Return extra columns from the original dataframe (not saved to results). Defaults to None.
             return_failed_rows (bool): If True, return only the rows where the test has failed. Defaults to False.
             value_column (Optional[str]): The name of the column containing the actual values being tested. If provided, these values will be used in the test_value field instead of "__custom__test__value__". Defaults to None.
+            overwrite (bool): If True, replace a stored test with the same name instead of raising an error. Defaults to False.
 
         Returns:
             DataFrame: The updated test DataFrame with the custom test results in long-format.
@@ -485,7 +504,7 @@ class DataFrameTester:
             ValueError: If the primary key is not found in the result DataFrame or is not unique.
             TypeError: If description is not of type string or None.
             ValueError: If value_column is specified but not found in the result DataFrame.
-            ValueError: If the test name is already used in this DataFrameTester.
+            ValueError: If the test name is already used in this DataFrameTester and overwrite is False.
         """
 
         if not isinstance(result, DataFrame):
@@ -501,7 +520,8 @@ class DataFrameTester:
                 f"A column with test_name '{name}' not found in test_result DataFrame"
             )
 
-        self._check_test_name_unused(name, parameter="name")
+        if not overwrite:
+            self._check_test_name_unused(name, parameter="name")
 
         counts = result.agg(
             F.count("*").alias("total"),
@@ -586,8 +606,7 @@ class DataFrameTester:
 
         # Store the result only when every step above succeeded, so a failed
         # call does not use the test name.
-        self._pending_results.append(stored_result)
-        self._test_names.add(name)
+        self._store_result(stored_result, name, overwrite)
 
         return self._standardize_return_order(long_format_result)
 

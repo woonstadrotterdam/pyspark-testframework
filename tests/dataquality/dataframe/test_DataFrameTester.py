@@ -541,18 +541,21 @@ def test_test_with_empty_test_name(sample_df, spark, test_name):
         )
 
 
-def _store_with_test(tester, name=None):
+def _store_with_test(tester, name=None, rows=None, overwrite=False):
     tester.test(
         col="value",
         test=ValidNumericRange(min_value=0, max_value=25),
         nullable=True,
+        filter_rows=rows,
         test_name=name,
+        overwrite=overwrite,
     )
 
 
-def _store_with_custom(tester, name):
-    result = tester.df.select("id", (col("value") > 0).alias(name))
-    tester.add_custom_test_result(result=result, name=name)
+def _store_with_custom(tester, name, rows=None, overwrite=False):
+    df = tester.df if rows is None else tester.df.filter(rows)
+    result = df.select("id", (col("value") > 0).alias(name))
+    tester.add_custom_test_result(result=result, name=name, overwrite=overwrite)
 
 
 @pytest.mark.parametrize(
@@ -622,3 +625,14 @@ def test_failed_call_does_not_store_test_name(
 
     retry(tester, "ValueCheck")
     assert tester.results.count() == sample_df.count()
+
+
+@pytest.mark.parametrize("store", [_store_with_test, _store_with_custom])
+def test_overwrite_replaces_stored_test(sample_df, spark, store):
+    tester = DataFrameTester(df=sample_df, primary_key="id", spark=spark)
+    store(tester, "ValueCheck")
+    tester.results  # merges the first result into the stored results
+
+    store(tester, "ValueCheck", rows=col("id") <= 2, overwrite=True)
+
+    assert {str(row.primary_key) for row in tester.results.collect()} == {"1", "2"}
