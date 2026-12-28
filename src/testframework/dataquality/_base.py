@@ -26,6 +26,12 @@ class DataQualityTest(ABC):
     def _test_impl(self, df: DataFrame, col: str, nullable: bool) -> Column:
         pass
 
+    def result_test_name(self, col: str, test_name: Optional[str] = None) -> str:
+        """
+        Returns the test name in the results: test_name if given, else "{col}__{self.name}".
+        """
+        return test_name if test_name is not None else f"{col}__{self.name}"
+
     @abstractmethod
     def __str__(self) -> str:
         pass
@@ -77,7 +83,7 @@ class Test(DataQualityTest):
             DataFrame: A DataFrame with the test results in long-format.
         """
         test_function = self._test_impl(df, col, nullable)
-        result_test_name = test_name if test_name is not None else f"{col}__{self.name}"
+        result_test_name = self.result_test_name(col, test_name)
 
         # Convert to long-format. The test result is selected directly, so the
         # test name can be any string, also a column name or a name with dots.

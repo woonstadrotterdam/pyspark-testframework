@@ -128,7 +128,7 @@ class HasRelatedRows(Test):
 
         key_is_null = F.col(_KEY).isNull()
         count = F.coalesce(F.col(_COUNT), F.lit(0))
-        result_test_name = test_name if test_name is not None else f"{col}__{self.name}"
+        result_test_name = self.result_test_name(col, test_name)
 
         return joined.select(
             F.col("primary_key"),

@@ -434,3 +434,17 @@ df_tester.test(
 ```
 
 The name appears in the returned DataFrame and in `.results`, `.summary`, `.passed_tests` and `.failed_tests`.
+
+A test name must be unique in a `DataFrameTester`. If a second test gets a name that is already used, `.test()` and `.add_custom_test_result()` raise a `ValueError`. To replace the stored test, for example when you change a notebook cell and run it again, use `overwrite=True`:
+
+```python
+df_tester.test(
+    col="house_number",
+    test=ValidNumericRange(min_value=1),
+    nullable=False,
+    test_name="HouseNumberIsPositive",
+    overwrite=True,  # replaces the stored test "HouseNumberIsPositive"
+)
+```
+
+A test with `dummy_run=True` stores no result, so its name is not checked.
