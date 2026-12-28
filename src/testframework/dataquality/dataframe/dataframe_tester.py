@@ -321,11 +321,12 @@ class DataFrameTester:
 
         # Add context columns if they exist
         if hasattr(self, "non_test_cols") and len(self.non_test_cols) > 1:
-            # Join with original data to get context columns, excluding the column being tested
+            # Join with original data to get context columns. A context column
+            # that is also the tested column stays, so its values are kept.
             context_cols_to_include = [
                 col_name
                 for col_name in self.non_test_cols
-                if col_name != self.primary_key and col_name != col
+                if col_name != self.primary_key
             ]
             if context_cols_to_include:
                 context_cols_df = filtered_df.select(

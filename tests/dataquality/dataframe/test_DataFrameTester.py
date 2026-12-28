@@ -104,17 +104,20 @@ def test_test_method_with_return_extra_cols(sample_df, spark):
     assert result_df.filter(result_df["name"].isNotNull()).count() == 5
 
 
-def test_test_method_with_context_cols(sample_df, spark):
+@pytest.mark.parametrize("context_col", ["name", "value"])
+def test_test_method_with_context_cols(sample_df, spark, context_col):
+    # "value" is also the tested column: it must stay a filled context column.
     tester = DataFrameTester(
-        df=sample_df, primary_key="id", spark=spark, context_cols=["name"]
+        df=sample_df, primary_key="id", spark=spark, context_cols=[context_col]
     )
     valid_numeric_range = ValidNumericRange(min_value=30)
     result_df = tester.test(col="value", test=valid_numeric_range, nullable=True)
 
-    # The returned result from .test should include context columns
-    assert "name" in result_df.columns
-    # The internal results should also keep the context column
-    assert "name" in tester.results.columns
+    filled = sample_df.filter(col(context_col).isNotNull()).count()
+    # The returned result from .test and the internal results keep the
+    # values of the context column
+    for df in (result_df, tester.results):
+        assert df.filter(col(context_col).isNotNull()).count() == filled
 
 
 def test_test_method_with_dummy_run(sample_df, spark):
